@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbra client</title>
+<meta name="description" content="Umbra, a client for Minecraft Java 26.4.1 on Fabric, made for anarchy servers. Dig in the 3D land, scan it, and download the mod.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600&display=swap">
+<style>
+/* One long way down: eclipse sky, soil, stone, deepslate, bedrock. One palette in both themes. */
+:root,:root[data-theme]{color-scheme:dark;--soil:#573627;--stone:#4b4754;--deep:#2a2732;--bed:#15131a;--ink:#fff6ea;--soft:#e3d6cd;--violet:#cdb8ff;--dug:#ff9a4d;--built:#62cdfb;--fill:#cf93ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;background:var(--bed);color:var(--ink);font:17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Pixelify Sans",Figtree,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,52px)}h3{font-size:25px}
+p{margin:0;max-width:66ch}a{color:inherit}
+.band{position:relative;padding:clamp(64px,8vw,110px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto;position:relative}
+.edge{position:absolute;left:0;top:-31px;width:100%;height:32px;display:block;z-index:1}
+.ores{position:absolute;inset:0;image-rendering:pixelated;opacity:.4;-webkit-mask-image:radial-gradient(circle 240px at var(--mx,-999px) var(--my,-999px),#000 20%,transparent);mask-image:radial-gradient(circle 240px at var(--mx,-999px) var(--my,-999px),#000 20%,transparent)}
+button,input{font:inherit;color:inherit;border-radius:0}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+code{font:600 .94em ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.lead{margin-top:14px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:relative;overflow:hidden;min-height:min(100svh,940px);display:flex;flex-direction:column;background:linear-gradient(#1b0f1c 0,#3d1a2c 38%,#a84436 72%,#f79a52 100%)}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 22px;padding:14px max(5vw,16px);width:100%;max-width:calc(1240px + 10vw);margin:0 auto;position:relative;z-index:4}
+nav b{font:600 28px "Pixelify Sans",sans-serif;margin-right:auto}
+nav a{font-weight:600;text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline;text-underline-offset:5px}
+.sun{position:absolute;right:16%;top:74px;width:clamp(150px,21vw,290px);aspect-ratio:1}
+.sun i{position:absolute;inset:-70%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,160,.75) 41%,rgba(255,150,90,.28) 56%,transparent 100%)}
+.sun i+i{inset:-46%;background:repeating-conic-gradient(rgba(255,236,205,.34) 0 4deg,transparent 7deg 17deg,rgba(255,236,205,.2) 20deg 22deg,transparent 26deg 41deg);-webkit-mask-image:radial-gradient(closest-side,#000 50%,transparent);mask-image:radial-gradient(closest-side,#000 50%,transparent);animation:turn 160s linear infinite}
+.sun b{position:absolute;inset:0;border-radius:50%;background:#140a16;box-shadow:0 0 0 4px #fff0d6}
+.sun b::after{content:"";position:absolute;left:12%;top:12%;width:15%;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:0 0 26px 14px rgba(255,240,214,.85)}
+@keyframes turn{to{transform:rotate(1turn)}}
+.stage{position:relative;flex:1;width:100%;max-width:calc(1240px + 10vw);margin:0 auto;padding:clamp(14px,3vw,40px) max(5vw,16px) 70px;display:flex;flex-direction:column;justify-content:center}
+.say{position:relative;z-index:2;width:min(430px,100%);pointer-events:none}.say>*{pointer-events:auto}
+h1{font-size:clamp(42px,5.6vw,72px)}
+.say>p{margin-top:16px;font-size:18px;color:#ffe6d2}
+.dock{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.dock button{min-height:48px;padding:9px 16px;font-weight:700;background:#2a1524;border:0;box-shadow:inset 0 0 0 3px #7c4048}
+.dock button:hover{background:#43202f}
+.dock button[aria-pressed=true]{background:var(--ink);color:#2a1524;box-shadow:none}
+.dock .main{background:var(--violet);color:#1d1430;box-shadow:inset -5px -5px 0 #a78be6}.dock .main:hover{background:#dccdff}
+#chat{margin-top:14px;padding:10px 13px;background:rgba(16,8,16,.72);font-size:16px;min-height:47px;max-width:none}
+#chat i{font-style:normal;color:var(--violet)}
+#world,#land{position:absolute;z-index:1;right:0;bottom:0;width:65%;height:100%;display:block}
+#world{touch-action:pan-y;cursor:crosshair}#land{height:62%}
+@media(max-width:900px){.top{min-height:0}.stage{padding-bottom:44px;display:grid}.say{display:contents}.say>*{position:relative;z-index:2}#world,#land{position:relative;width:calc(100% + 10vw);margin:0 -5vw;height:min(92vw,430px);grid-row:3}.sun{top:auto;bottom:474px;right:13%;width:112px}nav b{flex-basis:100%}nav{gap:0 12px;font-size:15px}.dock{grid-row:4;margin-top:4px}#chat{grid-row:5}}
+.get{display:inline-block;background:var(--violet);color:#1d1430;box-shadow:inset -5px -5px 0 #a78be6;font-weight:700;font-size:19px;text-decoration:none;padding:15px 26px}.get:hover{background:#dccdff}.get small{font-size:14px;font-weight:600;margin-left:8px}
+.say .get{margin-top:22px}.dock .main{background:var(--ink);color:#2a1524;box-shadow:inset -5px -5px 0 #dcc6b4}.dock .main:hover{background:#fff}.dock button[aria-pressed=true]{background:#7c4048;color:var(--ink)}
+@media(max-width:900px){.say .get{justify-self:start;margin-bottom:6px}.sun{bottom:470px}#world,#land{grid-row:4}.dock{grid-row:5}#chat{grid-row:6}}
+</style>
+<header class="top" id="top">
+<div class="sun" aria-hidden="true"><i></i><i></i><b></b></div>
+<nav aria-label="Main"><b>Umbra</b><a href="#features">Features</a><a href="#modules">Modules</a><a href="#install">Install</a><a href="#commands">Commands</a><a href="#rules">Rules</a></nav>
+<div class="stage">
+<div class="say">
+<h1>Dig here. Umbra will know.</h1>
+<p>Umbra is a client for Minecraft Java 26.4.1, made for anarchy servers. It rebuilds the untouched world from the seed and shows everything a player changed. Somebody already hid a base in this land. Scan to find it, click to dig, drag to turn it.</p>
+<a class="get" href="umbra.jar" download>Download Umbra <small>5.0.0 for 26.4.1</small></a>
+<div class="dock" role="group" aria-label="Tools"><button id="dig" aria-pressed="true">Dig</button><button id="put" aria-pressed="false">Build</button><button id="scan" class="main">Scan the land</button><button id="cover">Cover the tracks</button><button id="again">Start over</button></div>
+<p id="chat" aria-live="polite"></p>
+</div>
+<svg id="land" viewBox="0 0 640 264" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+<canvas id="world" hidden role="img" aria-label="A floating piece of block land in 3D with a hidden base inside"></canvas>
+</div>
+</header>
+
+<style>
+#features{background:var(--soil)}
+.group{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:26px 56px;padding-top:40px;margin-top:40px;border-top:4px solid #7a4f39;align-items:center}
+.group h3{font-size:clamp(28px,3.2vw,38px);color:#ffcf9e}
+.group canvas{display:block;width:100%;height:auto;margin-top:18px;background:#1a1118;image-rendering:pixelated;touch-action:pan-y}
+.cap{font-size:15px;color:var(--soft);margin-top:9px}
+.group dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:28px 36px}
+dt{font-weight:700;font-size:21px}dd{margin:5px 0 0;color:var(--soft)}
+@media(max-width:820px){.group{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="features"><div class="in">
+<h2>What makes it different</h2>
+<div class="group"><div><h3>Read the seed</h3><canvas id="ore" width="400" height="280" role="img" aria-label="Fake ores disappear, real ores stay"></canvas><p class="cap">Fake ores disappear, real ores stay</p></div><dl>
+<div><dt>SeedDiff</dt><dd>What you just did up there, but in your game. Orange was dug out, blue was built, purple was filled in.</dd></div>
+<div><dt>OrePredictor</dt><dd>Works out where ores are from the seed, so fake ores from anti-xray don't fool it.</dd></div>
+<div><dt>SeedCracker</dt><dd>Don't know the seed? Explore with this on. It needs 6 temples or swamp huts, or 4 plus the End pillars.</dd></div>
+<div><dt>HideoutFinder</dt><dd>Finds big caves that nothing leads into, and saves them as waypoints for your next base.</dd></div>
+</dl></div>
+<div class="group"><div><h3>Protect your base</h3><canvas id="home" width="400" height="280" role="img" aria-label="HomeWatch: before you left, and when you came back"></canvas><p class="cap">HomeWatch: before you left, and when you came back</p></div><dl>
+<div><dt>HomeWatch</dt><dd>Type <code>.home</code> in your base. When you come back later, it marks what's missing or new.</dd></div>
+<div><dt>BaseCheck</dt><dd>Looks at your base like a hunter would, gives it a score out of 100 and lists what gives it away.</dd></div>
+<div><dt>CoverTracks</dt><dd>Closes tunnels behind you with the blocks that were there before.</dd></div>
+<div><dt>BuildMovie</dt><dd>Plays back how you built your base, as a small floating model.</dd></div>
+</dl></div>
+<div class="group"><div><h3>Stay alive</h3><canvas id="esc" width="400" height="280" role="img" aria-label="Move your pointer over it. You are the enemy, Umbra finds the way out"></canvas><p class="cap">Move your pointer over it. You are the enemy, Umbra finds the way out</p></div><dl>
+<div><dt>TrapSense</dt><dd>Marks tripwires, pressure plates, hidden TNT and floors that drop you into a pit.</dd></div>
+<div><dt>EscapeLine and Escape</dt><dd>The first draws the best way out of a fight. The second runs it when you press a key.</dd></div>
+<div><dt>GearRescue</dt><dd>Walks back to your items after you die and counts down until they disappear.</dd></div>
+<div><dt>SpawnEscape</dt><dd>Walks you out of a wrecked spawn, toward trees, grass and animals.</dd></div>
+</dl></div>
+<div class="group"><div><h3>Let it do the work</h3><canvas id="hunt" width="400" height="280" role="img" aria-label="BaseHunter circles outward and saves what it finds"></canvas><p class="cap">BaseHunter circles outward and saves what it finds</p></div><dl>
+<div><dt>Printer</dt><dd>Builds schematics block by block, the right way round, and can fetch blocks from your chests.</dd></div>
+<div><dt>BaseHunter</dt><dd>Flies a growing spiral with your elytra, follows trails and saves every stash it passes.</dd></div>
+<div><dt>PvPBot</dt><dd>Chases, strafes, heals and backs off when it goes wrong.</dd></div>
+<div><dt>Pathfinder</dt><dd>Walks, digs and bridges to where you want to go, or mines the ore you name.</dd></div>
+</dl></div>
+</div></section>
+
+<style>
+#modules{background:var(--stone)}
+.open{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:28px;padding:22px 26px;background:#171520}
+.open button{background:var(--violet);color:#1d1430;border:0;box-shadow:inset -5px -5px 0 #a78be6;font-weight:700;min-height:52px;padding:10px 24px}
+.open p{flex:1 1 320px}
+kbd{font:600 .95em "Pixelify Sans",sans-serif;background:#3a3550;padding:3px 9px;box-shadow:0 3px 0 #0d0b13;white-space:nowrap}
+.find{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 8px}
+.find input{flex:1 1 260px;min-height:48px;padding:10px 16px;background:#fff;color:#1d1a22;border:0;font-size:17px}
+.find input::placeholder{color:#5f5b69}
+#cats{display:flex;flex-wrap:wrap;gap:8px}
+#cats button{background:#34313c;border:0;min-height:48px;padding:8px 15px;font-weight:600}
+#cats button[aria-pressed=true]{background:var(--violet);color:#1d1430}
+#count{color:#e4e0ec;margin:14px 0 16px}
+#list{list-style:none;margin:0 -12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:6px 14px}
+#list button{width:100%;height:100%;text-align:left;background:none;border:0;padding:10px 12px;display:block}
+#list button:hover{background:rgba(23,21,32,.45)}#list button[aria-pressed=true]{background:#171520;box-shadow:inset 0 0 0 2px var(--violet)}
+#list b{display:block;font-size:18px}#list span{color:#ebe7f1;font-size:16px;line-height:1.45;display:block}
+.live::after{content:"works here";font:600 13px Figtree,sans-serif;background:var(--violet);color:#1d1430;padding:1px 7px;margin-left:8px;vertical-align:2px}
+</style>
+<section class="band dark" id="modules"><div class="in">
+<h2>All 103 modules</h2>
+<div class="open"><button id="open" type="button">Open the menu</button><p>This is Umbra's real menu layout, and it works on this page. Press <kbd>Right Shift</kbd> or the button, then try Xray, Nuker, Tracers or Fullbright. In the game it opens the same way.</p></div>
+<div class="find"><input id="q" type="search" placeholder="Search, for example elytra or chest" aria-label="Search modules"><div id="cats" role="group" aria-label="Category"></div></div>
+<p id="count" aria-live="polite"></p>
+<ul id="list"></ul>
+</div></section>
+
+<style>
+#install{background:var(--deep)}
+#install ol{list-style:none;counter-reset:s;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:36px 40px}
+#install li{counter-increment:s}
+#install li::before{content:counter(s);display:grid;place-items:center;width:52px;height:52px;background:var(--violet);color:#1d1430;font:600 32px/1 "Pixelify Sans",sans-serif;margin-bottom:16px;box-shadow:inset -6px -6px 0 #a78be6}
+#install li p{color:#d8d3e2;margin-top:8px}
+.path{display:flex;align-items:stretch;margin-top:12px;background:var(--bed)}
+.path code{padding:11px 13px;flex:1}
+.copy{background:#494455;border:0;min-width:74px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer}.copy:hover{background:#5b5568}
+.note{margin-top:42px;padding:22px 26px;background:#3a3645;max-width:none}
+.note p+p{margin-top:8px}
+</style>
+<section class="band" id="install"><div class="in">
+<h2>Install it in four steps</h2>
+<p class="lead">You need Minecraft Java Edition 26.4.1 and the file <code>umbra.jar</code>. You don't need Fabric API.</p>
+<p style="margin-top:22px"><a class="get" href="umbra.jar" download>Download umbra.jar</a></p>
+<ol>
+<li><h3>Install Fabric</h3><p>Get the installer from <a href="https://fabricmc.net/use/installer/">fabricmc.net</a>, pick 26.4.1 and press Install once. When it says it's done, you can close it.</p></li>
+<li><h3>Open the mods folder</h3><p>On Windows, press Windows + R, paste this and press Enter. If there is no <code>mods</code> folder in there, make one.</p><div class="path"><code>%appdata%\.minecraft</code><button class="copy" type="button">Copy</button></div></li>
+<li><h3>Drop in Umbra</h3><p>Put <code>umbra.jar</code> in the <code>mods</code> folder. When you update, replace the old file, so there is only ever one.</p></li>
+<li><h3>Play</h3><p>In the Minecraft launcher, choose the profile that starts with <code>fabric-loader</code> and press Play. In a world, press Right Shift.</p></li>
+</ol>
+<div class="note"><p><b>On a Mac</b> the folder is <code>~/Library/Application Support/minecraft/mods</code>. <b>On Linux</b> it's <code>~/.minecraft/mods</code>.</p><p><b>Nothing happens when you press Right Shift?</b> Check that you started the Fabric profile and not the normal one.</p></div>
+</div></section>
+
+<style>
+#commands{background:#211e28}
+.cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 56px;margin-top:26px}
+.cmd{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:13px 0;border-bottom:2px solid #37323f}
+.cmd code{font-size:17px;color:var(--violet)}.cmd p{grid-column:1;align-self:start;color:#d8d3e2;font-size:16px}.cmd .copy{grid-row:1/3;grid-column:2}
+</style>
+<section class="band" id="commands"><div class="in">
+<h2>Chat commands</h2>
+<p class="lead">Type these in the normal chat. They start with a dot and are never sent to the server. <code>.help</code> shows them in the game.</p>
+<div class="cmds" id="cmds"></div>
+</div></section>
+
+<style>
+#rules{background:var(--bed)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:40px 56px;margin-top:34px}
+.two p,.two li{color:#d8d3e2}.two p{margin-top:10px}.two ul{margin:10px 0 0;padding-left:20px}
+footer{background:#0d0c11;color:#b5afc0;padding:28px max(5vw,16px);font-size:15px}footer .in{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+</style>
+<section class="band" id="rules"><div class="in">
+<h2>Before you use it</h2>
+<div class="two">
+<div><h3>Only where it's allowed</h3><p>Use Umbra on your own server, in singleplayer, or on anarchy servers that allow clients like this. On any other server you can get banned.</p></div>
+<div><h3>It's still new</h3><p>Version 5.0.0 hasn't been tested by many people. Try things in a singleplayer world before you trust them with your best gear. A module that hits an error turns itself off and writes to <code>config/umbra-errors.log</code>.</p></div>
+<div><h3>What it won't do</h3><ul><li>Crash servers</li><li>Duplicate items</li><li>Steal accounts or IP addresses</li></ul></div>
+<div><h3>Your files stay with you</h3><p>Waypoints, seeds and notes about your base are saved in the <code>config</code> folder on your own computer. Umbra doesn't send them anywhere.</p></div>
+<div><h3>The seed matters</h3><p>SeedDiff, OrePredictor, CoverTracks and HideoutFinder only work with the right seed and normal world generation. Type <code>.seed test</code> near a cave to check.</p></div>
+<div><h3>Slow computer?</h3><p>Use one seed module at a time and keep SeedDiff's chunk range low. They rebuild pieces of the world while you play.</p></div>
+</div></div></section>
+<footer><div class="in"><span>Umbra 5.0.0 for Minecraft Java 26.4.1, Fabric</span><span>Not an official Minecraft product. Not made by or linked to Mojang or Microsoft.</span></div></footer>
+
+<style>
+#hud{position:fixed;right:10px;top:66px;z-index:30;pointer-events:none;text-align:right;font:600 17px/1.3 "Pixelify Sans",sans-serif;color:var(--violet)}
+#hud span{display:block;width:max-content;margin-left:auto;background:rgba(16,12,24,.78);padding:2px 8px}
+#pos{position:fixed;left:10px;bottom:24px;writing-mode:vertical-rl;z-index:30;pointer-events:none;font:600 16px/1.3 "Pixelify Sans",sans-serif;background:rgba(16,12,24,.78);padding:10px 4px}
+@media(max-width:1000px){#pos{display:none}}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:25;pointer-events:none}
+#gui{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:rgba(8,5,12,.62);color:#e8e6f0;overflow:auto}
+#gui::backdrop{background:none}
+.bar{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;padding:14px max(2vw,14px);background:#0f0c16}
+.bar input{flex:1;max-width:360px;min-height:44px;background:#241f36;border:0;padding:8px 14px;color:#fff;font-size:16px}
+.bar p{flex:1;font-size:15px;color:#b9b4c9}.bar button{min-height:44px;padding:8px 18px;border:0;background:#3a3550;font-weight:700}
+#panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;padding:18px max(2vw,14px) 40px;max-width:1160px;margin:auto;align-items:start}
+.panel{background:rgba(23,21,32,.96);position:relative}
+.panel h3{background:#241f36;font-size:20px;padding:11px 12px;cursor:grab;touch-action:none;user-select:none}
+.panel button{display:flex;justify-content:space-between;width:100%;min-height:34px;padding:5px 12px;border:0;background:none;color:#aaa6ba;text-align:left;font-size:15px;font-weight:600}
+.panel button:hover{background:rgba(255,255,255,.09)}.panel button[aria-pressed=true]{background:rgba(167,139,250,.32);color:#fff}
+.panel button.works::after{content:"";width:9px;height:9px;background:#a78bfa;align-self:center}
+@media(max-width:600px){.bar p{display:none}#panels{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-inline:8px}.panel button{font-size:14px;min-height:44px;padding-inline:8px}#hud{font-size:14px;top:6px;right:6px}}
+.Xray .ores{-webkit-mask-image:none;mask-image:none;opacity:.7}
+.Fullbright .band{filter:brightness(1.45)}.Fullbright .top{background:linear-gradient(#5b7fb0,#a9cbe6 60%,#ffe2b8)}.Fullbright .say>p:not(#chat),.Fullbright .top nav,.Fullbright h1{color:#1b0f1c}.Fullbright #features h1{color:inherit}
+.ESP a,.ESP button,.ESP h1,.ESP h2,.ESP h3,.ESP canvas{outline:2px solid #ff6b6b;outline-offset:2px}.ESP a,.ESP button{outline-color:#7dff9a}
+</style>
+<div id="pos" aria-hidden="true">Y 71 Sky</div><div id="hud" aria-hidden="true"></div><canvas id="fx" hidden aria-hidden="true"></canvas>
+<dialog id="gui" aria-label="Umbra menu"><div class="bar"><input id="gq" type="search" placeholder="Type to search" aria-label="Search the menu"><p>Modules with a violet square do something on this page.</p><button id="shut" type="button">Close</button></div><div id="panels"></div></dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id),root=document.documentElement;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const MODULES=[["AFKDiary", "Utility", "Tells you what happened while you were away from your keyboard."],
+["AirJump", "Movement", "Jump again in mid-air."],
+["AnchorAura", "Combat", "Blows up respawn anchors next to enemies. Needs glowstone, doesn't work in the Nether."],
+["AntiAFK", "Utility", "Turns and jumps now and then so you don't get kicked for idling."],
+["AutoArmor", "Combat", "Puts on the best armor you carry. Leaves an equipped elytra alone."],
+["AutoEat", "Utility", "Eats food from your hotbar when you get hungry or hurt."],
+["AutoFarm", "Utility", "Harvests grown crops around you and plants them again."],
+["AutoFish", "Utility", "Reels in when a fish bites and casts again. Hold a fishing rod."],
+["AutoLog", "Combat", "Disconnects when your health gets low, then turns itself off."],
+["AutoMine", "Utility", "Holds the attack button down for you."],
+["AutoReconnect", "Utility", "Joins the server again after you get disconnected."],
+["AutoRespawn", "Utility", "Respawns right away and saves a waypoint where you died."],
+["AutoSprint", "Movement", "Always sprint while walking forward."],
+["AutoTool", "Utility", "Picks the fastest tool in your hotbar for the block you mine."],
+["AutoTotem", "Combat", "Keeps a totem of undying in your offhand."],
+["AutoTrap", "Combat", "Boxes the nearest enemy in with obsidian."],
+["AutoWalk", "Movement", "Keeps walking forward so you can travel hands-free."],
+["AutoWeapon", "Combat", "Switches to your best sword or axe when you attack."],
+["AutoXP", "Combat", "Throws XP bottles at your feet until your armor is repaired."],
+["BaseCheck", "Utility", "Turn it on inside your base. It lists what gives your base away and marks the spots."],
+["BaseHunter", "Utility", "Flies a growing spiral with your elytra and saves every stash and base it passes."],
+["BedAura", "Combat", "Blows up beds next to enemies in the Nether and the End."],
+["Blink", "Movement", "Others see you standing still until you turn it off, then you jump to where you are."],
+["BlockESP", "Visuals", "Outlines any blocks you choose. Use .esp add spawner and .esp remove spawner in chat."],
+["BoatFly", "Movement", "Fly in a boat or on a mount. Jump goes up, sprint goes down."],
+["BowRelease", "Combat", "Fires your bow by itself after drawing it this long. Keep right click held."],
+["Breadcrumbs", "Visuals", "Draws a line along the path you walked."],
+["BuildMovie", "Visuals", "Shows how your base was built as a small model in front of you. HomeWatch records it."],
+["ChestESP", "Visuals", "Shows chests, shulkers and ender chests through walls."],
+["ChestStealer", "Utility", "Empties a chest, barrel or shulker into your inventory when you open it."],
+["ChestSwap", "Utility", "Switches between elytra and chestplate once. Bind it to a key."],
+["CityMiner", "Combat", "Mines the block protecting an enemy's feet to open them up for crystals."],
+["CoverTracks", "Utility", "Fills holes around you with the blocks the seed put there, so your tunnel closes behind you."],
+["Criticals", "Combat", "Makes every fully charged hit a critical hit."],
+["CrystalAura", "Combat", "Places and blows up end crystals next to enemy players."],
+["ElytraBoost", "Movement", "Speeds you up while gliding with forward held, no rockets needed."],
+["ElytraFly", "Movement", "Steer an elytra like creative flight. Lower the speed if you get pulled back."],
+["ElytraPilot", "Movement", "Flies an elytra for you and lands. Type .fly x z, or turn it on to go straight ahead."],
+["ElytraReplace", "Utility", "Swaps in a fresh elytra before yours breaks, even in the air."],
+["Escape", "Combat", "Runs away from everyone nearby. Bind it to a key. Press again to stop."],
+["EscapeLine", "Combat", "Draws the best way out as soon as an enemy is close. Bind a key to Escape to run along it."],
+["ESP", "Visuals", "Boxes around players and mobs, visible through walls."],
+["FakePlayer", "Combat", "Puts a dummy where you stand, only visible to you, to test combat settings on."],
+["FastBreak", "Utility", "Removes the pause between breaking blocks."],
+["FastPlace", "Utility", "Removes the delay when holding right click."],
+["Flight", "Movement", "Fly like in creative. Jump goes up, sneak goes down."],
+["Freecam", "Visuals", "Fly the camera around while your body stays put."],
+["Fullbright", "Visuals", "See in the dark."],
+["GearRescue", "Utility", "After you die it walks back to your items and counts down until they disappear."],
+["HideoutFinder", "Utility", "Finds big caves in the seed that nothing leads into, for a base nobody can stumble upon."],
+["HighJump", "Movement", "Jump higher. Use NoFall for the way down."],
+["HighwayBuilder", "Utility", "Digs a straight tunnel the way you look and paves it as it goes."],
+["HoleESP", "Visuals", "Marks holes that protect you from crystals. Green is bedrock, orange can be broken."],
+["HoleFiller", "Combat", "Fills safe holes near enemies so they can't hide in them."],
+["HomeWatch", "Utility", "Stand in your base and type .home. When you come back later it shows what changed."],
+["HUD", "Utility", "On-screen list of active modules, coordinates, FPS and speed."],
+["InvWalk", "Utility", "Keep walking while your inventory, a chest or the Umbra menu is open."],
+["ItemESP", "Visuals", "Shows dropped items through walls."],
+["Jesus", "Movement", "Skim along the top of water and lava. Sneak to sink."],
+["KillAura", "Combat", "Hits the closest target whenever your weapon is charged. Skips friends."],
+["LightOverlay", "Visuals", "Marks spots dark enough for monsters to spawn."],
+["LogoutSpots", "Visuals", "Marks where players near you logged out."],
+["Memories", "Visuals", "Leaves a note where big things happened, like your first diamond. Add your own with .memory text."],
+["Nametags", "Visuals", "Name, health and distance above players, readable from far away."],
+["NewChunks", "Visuals", "Marks chunks nobody visited before. Unmarked trails can lead to bases."],
+["NoFall", "Movement", "Take no damage from falling."],
+["NoFog", "Visuals", "Removes fog, also in the Nether, water and lava."],
+["NoHurtCam", "Visuals", "The screen no longer tilts when you take damage."],
+["NoKnockback", "Movement", "Hits, explosions and other players don't move you."],
+["NoOverlay", "Visuals", "Hides fire, water, blocks, pumpkin, portal and nausea effects on your screen."],
+["NoSlow", "Movement", "Move at full speed while eating, drinking or drawing a bow."],
+["Nuker", "Utility", "Mines every block around you."],
+["Offhand", "Combat", "Holds crystals or golden apples in your offhand, and a totem when you're low."],
+["OrePredictor", "Visuals", "Calculates ores from the world seed, so anti-xray can't fool it. Type .seed number."],
+["Pathfinder", "Movement", "Travels by itself. Type .goto x z, .mine diamond_ore or .follow name in chat."],
+["PlayerAlert", "Utility", "Tells you when a player comes into view."],
+["PopCounter", "Combat", "Counts how many totems each player has used."],
+["Printer", "Utility", "Shows a schematic in the world and builds it. Type .schem load name in chat."],
+["PvPBot", "Combat", "Fights the nearest enemy by itself: chases, strafes, heals and runs when it goes wrong."],
+["Reach", "Combat", "Hit and build from further away. The server still has the final say."],
+["Replenish", "Utility", "Tops up hotbar stacks from your inventory."],
+["ReverseStep", "Movement", "Drop straight down when you walk off a ledge."],
+["SafeWalk", "Movement", "Stops you walking off edges, without sneaking."],
+["Scaffold", "Utility", "Places hotbar blocks under your feet as you walk."],
+["SeedCracker", "Utility", "Collects temples, swamp huts and End pillars you see and works out the world seed."],
+["SeedDiff", "Visuals", "Rebuilds the untouched land from the seed and shows what players dug, built or covered up."],
+["SelfTrap", "Combat", "Boxes yourself in with obsidian, head included."],
+["SparringPartner", "Combat", "Singleplayer only: an armored opponent that strafes, jumps and heals, to practise against."],
+["SpawnEscape", "Movement", "Walks you out of a wrecked spawn, always toward the most trees, grass and animals."],
+["Speed", "Movement", "Run faster than sprinting. Lower it if the server pulls you back."],
+["SpeedMine", "Utility", "Breaks blocks once they are 70% done, the earliest the server accepts."],
+["Spider", "Movement", "Climb any wall by walking into it."],
+["StashFinder", "Utility", "Notes chunks full of chests in config/umbra-stashes.txt while you travel."],
+["Step", "Movement", "Walk straight up full blocks."],
+["Surround", "Combat", "Puts obsidian around your feet to block crystal damage."],
+["Timer", "Movement", "Speeds up or slows down your whole game. Servers notice high values."],
+["Tracers", "Visuals", "Lines from your crosshair to players and mobs."],
+["Trajectories", "Visuals", "Shows where your arrow, pearl, trident or potion will land."],
+["TrapSense", "Visuals", "Marks tripwires, pressure plates, hidden TNT and floors that drop you into a pit or lava."],
+["TriggerBot", "Combat", "Attacks whatever you aim at once your weapon is charged."],
+["Waypoints", "Visuals", "Shows saved places. Use .wp add name, .wp list, .wp goto name and .wp remove name."],
+["Xray", "Visuals", "Outlines ores through walls. Servers with anti-xray may show fakes."],
+["Zoom", "Visuals", "Zooms in like a spyglass. Bind it to a key."]];
+const CMDS=[['.goto 100 -250','Walks to a place. Add a height in the middle if you want one.'],['.mine diamond_ore','Finds and mines a block. Uses OrePredictor when that is on.'],['.follow name','Follows a player.'],['.fly 5000 0','Flies there with your elytra and lands.'],['.stop','Stops everything that moves by itself.'],['.wp add name','Saves a waypoint. Also: list, goto and remove.'],['.home','Makes this your base for HomeWatch. .home seen hides the marks.'],['.memory text','Leaves a note at this spot.'],['.seed 12345','Saves the seed of this server. .seed alone shows it.'],['.seed test','Checks the seed against ores you can see.'],['.seed crack','Works out the seed from what SeedCracker found.'],['.schem load name','Loads a build from config/umbra-schematics. Also: list, here, move and unload.'],['.schem chest','Look at a chest first. The Printer then fetches blocks from it.'],['.esp add spawner','Makes BlockESP show a block. Also: remove and list.'],['.friend name','Combat modules leave friends alone. Middle click on a player does the same.'],['.toggle Flight','Turns a module on or off.']];
+const on=new Set();                         // modules switched on
+const LIVE=['Xray','Fullbright','ESP','Tracers','Breadcrumbs','Timer','Zoom','Nuker','AutoWalk','HUD'];
+on.add('HUD');
+const noise=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+
+/* ---------- flat picture: first paint, and the whole show where 3D isn't available ---------- */
+// The landscape. 80 x 33 blocks of 8 units; everything that matters sits in the middle for phones.
+const W=80,H=33,B=8;
+const top=x=>Math.round(9+Math.sin(x*.13+1)*2.2+Math.sin(x*.31)*1.1);
+const cave=(x,y)=>((x-20)/8)**2+((y-24)/3.2)**2<1||((x-70)/7)**2+((y-19)/2.6)**2<1;
+const filled=(x,y)=>((x-52)/4.6)**2+((y-26)/2.7)**2<1;
+const room=(x,y)=>x>=31&&x<=42&&y>=19&&y<=23, shaft=(x,y)=>x>=43&&x<=44&&y>=top(43)&&y<=23;
+const built=(x,y)=>x>=30&&x<=44&&y===24||x===36&&y===23||x===37&&y===23||x===32&&y===21||x===41&&y===21||x>=42&&x<=45&&y===top(43)-1;
+const kind=(x,y,seed)=>{
+  if(!seed){if(built(x,y))return y===24||y<14?'plank':y===23?'chest':'torch';if(room(x,y)||shaft(x,y))return 'hole'}
+  if(y<top(x))return null;
+  if(cave(x,y)||seed&&filled(x,y))return 'cave';
+  const d=y-top(x);return d===0?'grass':d<4?'dirt':y>25+(noise(x,3)*3|0)?'deep':'stone'};
+const COL={grass:['#6e8b3d','#7a9845'],dirt:['#7b4f38','#855840'],stone:['#77727f','#827d8a'],deep:['#46424f','#4e4a58'],cave:['#2a2430','#2a2430'],hole:['#33282f','#33282f'],plank:['#b98a55','#c69762'],chest:['#e0a03c','#e0a03c'],torch:['#ffe08a','#ffe08a']};
+let mode=2;
+const draw=()=>{
+  const paths={},add=(c,x,y)=>{paths[c]=(paths[c]||'')+`M${x*B} ${y*B}h${B}v${B}h-${B}z`},marks={dug:'',built:'',fill:''};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const k=kind(x,y,mode===1);
+    if(k)add(COL[k][noise(x,y)>.5?1:0],x,y);
+    if(mode===2){const m=built(x,y)?'built':room(x,y)||shaft(x,y)?'dug':filled(x,y)?'fill':'';if(m)marks[m]+=`M${x*B} ${y*B}h${B}v${B}h-${B}z`}
+  }
+  let s=Object.entries(paths).map(([c,d])=>`<path fill="${c}" d="${d}"/>`).join('');
+  if(mode===2){
+    s+=`<rect y="0" width="640" height="264" fill="#2b1830" opacity=".45" mask="url(#g)"/><mask id="g"><path fill="#fff" d="${[...Array(W).keys()].map(x=>`M${x*B} ${top(x)*B}h${B}V264h-${B}z`).join('')}"/></mask>`;
+    s+=Object.entries({dug:'#ff9a4d',built:'#62cdfb',fill:'#cf93ff'}).map(([k,c])=>`<path d="${marks[k]}" fill="${c}" fill-opacity=".8" stroke="${c}" stroke-width=".8"/>`).join('');
+    const tag=(x,y,t,c)=>`<rect x="${x}" y="${y}" width="${t.length*5.7+12}" height="16" fill="${c}"/><text x="${x+6}" y="${y+11.8}" fill="#21122a">${t}</text>`;
+    s+=`<g font-family="Figtree,sans-serif" font-weight="700" font-size="11">${tag(264,170,'Dug out','#ffd2ae')}${tag(264,204,'Built','#b9e8ff')}${tag(384,238,'Filled in','#e6c6ff')}</g>`;
+  }
+  $('land').innerHTML=s;
+};
+
+mode=2;draw();
+
+/* ---------- the land in 3D ---------- */
+const chat=t=>{$('chat').innerHTML='<i>[Umbra]</i> '+esc(t)};
+chat('Getting the land ready');
+let scene3d=null;
+const start3d=()=>{
+  const cv=$('world'),T=window.THREE;
+  let gl;try{gl=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true,powerPreference:'low-power'})}catch{chat('3D is off in this browser, so this is a picture of what a scan shows.');return}
+  cv.hidden=false;$('land').style.display='none';
+  const W=42,D=20,H=27,N=W*D*H,at=(x,y,z)=>(y*D+z)*W+x,inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<W&&y<H&&z<D;
+  const AIR=0,GRASS=1,DIRT=2,STONE=3,DEEP=4,PLANK=5,CHEST=6,TORCH=7,LOG=8,LEAF=9,GLASS=10,DIAMOND=11,GOLD=12,RED=13,LAVA=14,WOOL=15;
+  const COL=[0,0x7fa348,0x8a5a3e,0x8b8693,0x57525f,0xc99a60,0xf0a830,0xffe9a0,0x6b4a2f,0x4f7a35,0xbfe6f2,0x58e6e0,0xffd84a,0xff4b3e,0xff7a1c,0xb23a48];
+  const crafted=t=>t===PLANK||t===CHEST||t===TORCH||t===GLASS||t===WOOL,ore=t=>t>=DIAMOND&&t<=RED;
+  const seed=new Uint8Array(N),now=new Uint8Array(N);
+  const high=(x,z)=>Math.round(17+Math.sin(x*.21+.6)*2.1+Math.cos(z*.29+x*.09)*1.5);
+  const ball=(x,y,z,cx,cy,cz,rx,ry,rz)=>((x-cx)/rx)**2+((y-cy)/ry)**2+((z-cz)/rz)**2<1;
+  for(let y=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++){
+    // The underside tapers off, so it floats like a piece broken out of the world.
+    const lift=Math.max(0,2.5+noise(x*3,z*7)*2.5-Math.min(x,W-1-x)*.7,2.5+noise(z*5,x)*2-Math.min(z,D+6-z)*.8);
+    const h=high(x,z);if(y<lift||y>h)continue;
+    let t=y===h?GRASS:y>h-3?DIRT:y>5+noise(x,z)*2?STONE:DEEP;
+    if(t>=STONE){const n=noise(x+y*13,z+y*7),v=noise((x>>1)+(y>>1)*31,(z>>1)*17);if(v>.955&&n>.3)t=y<9?DIAMOND:y<13?GOLD:STONE;else if(v<.03&&n>.3&&y<9)t=RED}
+    if(ball(x,y,z,34,7,17,5.5,2.7,5)||ball(x,y,z,4,11,19,4,2.4,5))t=y<=5?LAVA:AIR;           // open caves
+    if(ball(x,y,z,24,4.5,18,4.2,2.2,4))t=AIR;                                                    // the cave somebody filled in
+    seed[at(x,y,z)]=t;
+  }
+  for(const [x,z] of [[5,5],[13,12],[30,5],[37,11],[22,3]]){const h=high(x,z);for(let i=1;i<=4;i++)seed[at(x,h+i,z)]=LOG;
+    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c=3;c<=5;c++)if(Math.abs(a)+Math.abs(b)+(c-3)<=3&&inside(x+a,h+c,z+b)&&!seed[at(x+a,h+c,z+b)])seed[at(x+a,h+c,z+b)]=LEAF}
+  const put=(x,y,z,t)=>{if(inside(x,y,z))now[at(x,y,z)]=t};
+  const base=()=>{
+    now.set(seed);
+    for(let x=9;x<=19;x++)for(let z=10;z<D-1;z++)for(let y=8;y<=11;y++)put(x,y,z,AIR);
+    for(let x=9;x<=19;x++)for(let z=10;z<D-1;z++)put(x,7,z,PLANK);
+    for(let x=10;x<=18;x+=1)put(x,8,10,x%3?CHEST:GLASS);
+    put(10,8,17,CHEST);put(11,8,17,CHEST);put(18,8,16,WOOL);put(18,8,17,WOOL);put(9,10,15,TORCH);put(19,10,15,TORCH);put(14,10,10,TORCH);
+    for(let y=8;y<H;y++)for(const z of[13,14])if(y<high(20,z)-1)put(20,y,z,AIR);
+    for(let i=0;i<N;i++){const x=i%W,z=(i/W|0)%D,y=i/(W*D)|0;if(!seed[i]&&ball(x,y,z,24,4.5,18,4.2,2.2,4))now[i]=STONE}
+  };
+  base();
+
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,1,300),land=new T.Group();scene.add(land);land.position.set(-W/2,-H/2,-D/2);
+  const hemi=new T.HemisphereLight(0xffd9bd,0x4a2a3c,.82),sun=new T.DirectionalLight(0xffe0bd,.72);sun.position.set(-30,60,55);scene.add(hemi,sun);
+  const lamp=new T.PointLight(0xffa04a,1.7,8,1.4);lamp.position.set(14,10,13);const glow=new T.PointLight(0xff5a1c,1.3,13,1.6);glow.position.set(34,6.5,18);land.add(lamp,glow);
+  const cube=new T.BoxGeometry(1,1,1),dummy=new T.Object3D(),color=new T.Color();
+  const many=(mat,max,order)=>{const m=new T.InstancedMesh(cube,mat,max);m.frustumCulled=false;m.renderOrder=order;m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(max*3),3);m.count=0;land.add(m);return m};
+  const solid=many(new T.MeshLambertMaterial(),14000,0);
+  const marks=many(new T.MeshBasicMaterial({transparent:true,opacity:.62,depthTest:false,depthWrite:false}),6000,2);
+  const ores=many(new T.MeshBasicMaterial({transparent:true,opacity:.95,depthTest:false,depthWrite:false}),1500,3);
+  const bits=many(new T.MeshLambertMaterial(),160,1);
+  const wall=new T.Mesh(new T.PlaneGeometry(D+5,H+5),new T.MeshBasicMaterial({color:0xcdb8ff,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false}));wall.rotation.y=Math.PI/2;wall.position.set(0,H/2,D/2);wall.visible=false;wall.renderOrder=4;land.add(wall);
+  const cursor=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.03,1.03,1.03)),new T.LineBasicMaterial({color:0xffffff}));cursor.visible=false;land.add(cursor);
+
+  const SIDES=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+  const place=(m,i,x,y,z,c,s=1)=>{dummy.position.set(x+.5,y+.5,z+.5);dummy.scale.setScalar(s);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,color.setHex(c))};
+  const done=(m,n)=>{m.count=n;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true};
+  const build=()=>{
+    let n=0,o=0;
+    for(let y=0,i=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++,i++){
+      const t=now[i];if(!t)continue;
+      if(ore(t)&&o<1500)place(ores,o++,x,y,z,COL[t],.8);
+      let seen=false;for(const s of SIDES){const a=x+s[0],b=y+s[1],c=z+s[2];if(!inside(a,b,c)||!now[at(a,b,c)]||now[at(a,b,c)]===TORCH){seen=true;break}}
+      if(!seen||n>=14000)continue;
+      place(solid,n,x,y,z,COL[t],t===TORCH?.4:1);
+      color.setHex(COL[t]).multiplyScalar(crafted(t)?.94+noise(x,y+z)*.12:.86+noise(x+y*9,z*5+y)*.26);solid.setColorAt(n++,color);
+    }
+    done(solid,n);done(ores,o);ores.visible=on.has('Xray');
+  };
+  const difference=i=>{const a=seed[i],b=now[i];if(a===b)return 0;if(crafted(b))return 2;if(!b)return 1;return a?0:3};
+  const MARK=[0,0xff9a4d,0x62cdfb,0xcf93ff];
+  let sweep=-1,scanned=false,dim=0;               // sweep: how far the scan got
+  const total=()=>{const c=[0,0,0,0];for(let i=0;i<N;i++)c[difference(i)]++;return c};
+  const mark=()=>{
+    let n=0;
+    for(let y=0,i=0;y<H;y++)for(let z=0;z<D;z++)for(let x=0;x<W;x++,i++){
+      if(x>sweep)continue;const k=difference(i);if(!k||n>=6000)continue;
+      let seen=false;for(const s of SIDES){const a=x+s[0],b=y+s[1],c=z+s[2];if(!inside(a,b,c)||difference(at(a,b,c))!==k){seen=true;break}}
+      if(seen)place(marks,n++,x,y,z,MARK[k],.93);
+    }
+    done(marks,n);
+  };
+  const words=c=>[[c[1],'dug out'],[c[2],'built'],[c[3],'filled in']].filter(p=>p[0]).map(p=>p[0]+' '+p[1]).join(', ');
+  const tell=()=>{const c=total(),w=words(c);chat(w?'Changed by a player: '+w:'Nothing left to find. This land looks untouched.')};
+
+  let yaw=.5,pitch=.36,drag=null,hover=null,tool='dig',time=0,last=0,dirty=true,healing=null,visible=true,zoom=1;
+  const frame=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;gl.setPixelRatio(Math.min(devicePixelRatio||1,1.5));gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true};
+  const aim=()=>{
+    const y=yaw+(calm||drag||hover?0:Math.sin(time*.25)*.1),fit=Math.max(1,1.18/cam.aspect),r=(cam.aspect>1?84:80)*fit/zoom;
+    cam.position.set(Math.sin(y)*Math.cos(pitch)*r,Math.sin(pitch)*r,Math.cos(y)*Math.cos(pitch)*r);cam.lookAt(0,-1.5,0);
+  };
+  const ray=new T.Raycaster(),mouse=new T.Vector2();
+  // Steps through the grid block by block until something solid is hit.
+  const pick=e=>{
+    const b=cv.getBoundingClientRect();mouse.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);cam.updateMatrixWorld();ray.setFromCamera(mouse,cam);
+    const o=ray.ray.origin.clone().sub(land.position),d=ray.ray.direction,p=[o.x,o.y,o.z],v=[d.x,d.y,d.z],size=[W,H,D];
+    let t0=0,t1=1e9,axis=0;for(let i=0;i<3;i++){const a=(0-p[i])/v[i],c=(size[i]-p[i])/v[i],n=Math.min(a,c);if(n>t0){t0=n;axis=i}t1=Math.min(t1,Math.max(a,c))}
+    if(t0>=t1)return null;
+    const q=p.map((n,i)=>n+v[i]*(t0+1e-4)),c=q.map((n,i)=>Math.max(0,Math.min(size[i]-1,Math.floor(n)))),step=v.map(Math.sign);
+    const next=c.map((n,i)=>((step[i]>0?n+1:n)-p[i])/v[i]),delta=v.map(n=>Math.abs(1/n));let before=c.slice();before[axis]-=step[axis];
+    for(let k=0;k<140;k++){if(!inside(...c))return null;if(now[at(...c)])return{c,before};before=c.slice();axis=next[0]<next[1]?(next[0]<next[2]?0:2):(next[1]<next[2]?1:2);c[axis]+=step[axis];next[axis]+=delta[axis]}
+    return null;
+  };
+  const dust=[];
+  const puff=(x,y,z,t,n)=>{for(let i=0;i<n&&dust.length<160;i++)dust.push({x:x+Math.random()-.5,y:y+Math.random()-.5,z:z+Math.random()-.5,a:(Math.random()-.5)*7,b:3+Math.random()*6,c:(Math.random()-.5)*7,l:.9,t:COL[t]})};
+  const changed=()=>{build();if(scanned){mark();tell()}dirty=true;wake()};
+  const act=e=>{
+    healing=null;const hit=pick(e);if(!hit)return;const [x,y,z]=hit.c;
+    if(tool==='put'){const [a,b,c]=hit.before;if(!inside(a,b,c))return;now[at(a,b,c)]=[PLANK,PLANK,PLANK,CHEST,GLASS][Math.random()*5|0]}
+    else{const r=on.has('Nuker')?3.6:1.45,k=Math.ceil(r);for(let a=-k;a<=k;a++)for(let b=-k;b<=k;b++)for(let c=-k;c<=k;c++){if(a*a+b*b+c*c>r*r||!inside(x+a,y+b,z+c))continue;const i=at(x+a,y+b,z+c);if(now[i]){puff(x+a,y+b,z+c,now[i],on.has('Nuker')?1:4);now[i]=AIR}}}
+    if(!scanned)chat(tool==='put'?'You built something. Scan the land to see it.':'You dug a hole. Scan the land to see it.');
+    changed();
+  };
+  cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointermove',e=>{
+    if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>6)drag.moved=true;if(drag.moved){yaw=drag.yaw-dx*.007;if(e.pointerType==='mouse')pitch=Math.max(-.35,Math.min(1.2,drag.pitch+dy*.006));cursor.visible=false}}
+    else if(e.pointerType==='mouse'){hover=pick(e);cursor.visible=!!hover;if(hover){const c=tool==='put'?hover.before:hover.c;cursor.position.set(c[0]+.5,c[1]+.5,c[2]+.5)}}
+    dirty=true;wake()});
+  cv.addEventListener('pointerup',e=>{const d=drag;drag=null;if(d&&!d.moved)act(e)});
+  cv.addEventListener('pointercancel',()=>drag=null);
+  cv.addEventListener('pointerleave',()=>{hover=null;cursor.visible=false;dirty=true;wake()});
+  const choose=t=>{tool=t;$('dig').setAttribute('aria-pressed',t==='dig');$('put').setAttribute('aria-pressed',t==='put')};
+  $('dig').onclick=()=>choose('dig');$('put').onclick=()=>choose('put');
+  const scan=()=>{healing=null;scanned=true;if(calm){sweep=W;mark();tell();dirty=true;wake();return}sweep=0;wall.visible=true;chat('Comparing the land with the seed');wake()};
+  $('scan').onclick=scan;
+  $('cover').onclick=()=>{
+    const c=[];for(let i=0;i<N;i++)if(now[i]!==seed[i])c.push(i);
+    if(!c.length){tell();return}
+    c.sort((a,b)=>(a/(W*D)|0)-(b/(W*D)|0)||Math.random()-.5);chat('Putting back '+c.length+' blocks');
+    if(calm){now.set(seed);tell();changed();return}healing=c;wake()};
+  $('again').onclick=()=>{healing=null;scanned=false;sweep=-1;wall.visible=false;base();build();mark();chat('Somebody hid a base in here. Scan the land to find it.');dirty=true;wake()};
+
+  let running=false;
+  const loop=ms=>{
+    if(!visible||document.hidden){running=false;last=0;return}
+    requestAnimationFrame(loop);
+    if(last&&ms-last<30)return;                  // about 30 pictures a second is plenty, also on slow laptops
+    const speed=on.has('Timer')?4:1,dt=Math.min(.1,last?(ms-last)/1000:.03)*speed;last=ms;time+=dt;
+    if(wall.visible){sweep+=dt*26;wall.position.x=sweep;mark();if(sweep>=W){wall.visible=false;sweep=W;mark();tell()}}
+    if(healing){for(let k=0;k<7*speed&&healing.length;k++){const i=healing.shift(),x=i%W,z=(i/W|0)%D,y=i/(W*D)|0;now[i]=seed[i];if(seed[i]&&k%3===0)puff(x,y,z,seed[i],1)}build();if(scanned)mark();if(!healing.length){healing=null;tell()}}
+    if(dust.length){for(let i=dust.length-1;i>=0;i--){const p=dust[i];p.l-=dt;if(p.l<=0){dust.splice(i,1);continue}p.b-=22*dt;p.x+=p.a*dt;p.y+=p.b*dt;p.z+=p.c*dt}}
+    dust.forEach((p,i)=>place(bits,i,p.x,p.y,p.z,p.t,.24*Math.min(1,p.l*3)));done(bits,dust.length);
+    dim+=((scanned?1:0)-dim)*Math.min(1,dt*5);solid.material.color.setRGB(1-dim*.52,1-dim*.56,1-dim*.44);
+    hemi.intensity=on.has('Fullbright')?1.45:.82;lamp.intensity=1.7+Math.sin(time*9)*.12;
+    zoom+=((on.has('Zoom')?2.1:1)-zoom)*Math.min(1,dt*6);ores.visible=on.has('Xray');
+    aim();gl.render(scene,cam);dirty=false;
+    if(calm&&!drag&&Math.abs(zoom-(on.has('Zoom')?2.1:1))<.01&&!dust.length&&Math.abs(dim-(scanned?1:0))<.01){running=false;last=0;cancel=true}
+  };
+  let cancel=false;
+  const wake=()=>{cancel=false;if(!running&&visible){running=true;requestAnimationFrame(calm?ms=>{const go=t=>{if(!running)return;loop(t)};go(ms)}:loop)}};
+  const sizeWatch=new ResizeObserver(()=>{frame();wake()});sizeWatch.observe(cv);
+  const seenWatch=new IntersectionObserver(e=>{visible=e[0].isIntersecting;if(visible)wake()});seenWatch.observe(cv);
+  document.addEventListener('visibilitychange',()=>!document.hidden&&wake());
+  build();frame();chat('Somebody hid a base in here. Scan the land to find it.');wake();
+  scene3d={wake,scan};
+  setTimeout(()=>{if(!scanned&&!drag)scan()},calm?0:1600);
+};
+const lib=document.createElement('script');lib.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+lib.onload=()=>{try{start3d()}catch(e){console.error(e);$('world').hidden=true;$('land').style.display='';chat('3D is off in this browser, so this is a picture of what a scan shows.')}};
+lib.onerror=()=>chat('The 3D part could not load, so this is a picture of what a scan shows.');document.body.append(lib);
+
+/* ---------- small live demos ---------- */
+const demo=(id,paint)=>{
+  const c=$(id),g=c.getContext('2d');let run=false,shown=false,last=0,t=0;const ptr={x:null,y:null};
+  const step=ms=>{if(!shown||document.hidden){run=false;return}requestAnimationFrame(step);if(ms-last<33)return;t+=Math.min(.1,(ms-last)/1000)*(on.has('Timer')?4:1);last=ms;paint(g,t,ptr)};
+  const go=()=>{if(shown&&!run&&!calm){run=true;last=performance.now();requestAnimationFrame(step)}};
+  const w=new IntersectionObserver(e=>{shown=e[0].isIntersecting;go()});w.observe(c);document.addEventListener('visibilitychange',go);
+  c.addEventListener('pointermove',e=>{const b=c.getBoundingClientRect();ptr.x=(e.clientX-b.left)/b.width*400;ptr.y=(e.clientY-b.top)/b.height*280;if(calm)paint(g,t,ptr)});
+  c.addEventListener('pointerleave',()=>ptr.x=null);
+  g.font='600 18px "Pixelify Sans",sans-serif';paint(g,t=3.2,ptr);
+};
+const S=20,box=(g,x,y,c,s=S)=>{g.fillStyle=c;g.fillRect(x*S,y*S,s,s)};
+const label=(g,x,y,t,c,ink='#1a1118')=>{g.font='600 17px "Pixelify Sans",sans-serif';const w=g.measureText(t).width+14;g.fillStyle=c;g.fillRect(x,y,w,24);g.fillStyle=ink;g.fillText(t,x+7,y+18)};
+const gem=(g,x,y,c)=>{g.fillStyle=c;for(const [a,b] of [[4,4],[12,3],[8,9],[3,13],[13,12]])g.fillRect(x*S+a,y*S+b,4,4)};
+// Ores: everything looks like ore until the scan passes.
+const real=(x,y)=>((x-5)**2+(y-9)**2<3)||((x-14)**2+(y-4)**2<2.5)||((x-16)**2+(y-11)**2<2.2);
+demo('ore',(g,t)=>{const p=t%7,line=p*5.2;for(let y=0;y<14;y++)for(let x=0;x<20;x++){box(g,x,y,noise(x,y)>.5?'#57525f':'#4d4855');const r=real(x,y),fake=noise(x*3+Math.floor(p<0?0:t/7),y*5)>.62;if(x>line){if(r||fake)gem(g,x,y,['#58e6e0','#ffd84a','#58e6e0'][x%3])}else if(r){gem(g,x,y,'#58e6e0');g.strokeStyle='#58e6e0';g.lineWidth=2;g.strokeRect(x*S+1,y*S+1,S-2,S-2)}}
+  if(line<20){g.fillStyle='#cdb8ff';g.fillRect(line*S-2,0,5,280);g.fillStyle='rgba(205,184,255,.16)';g.fillRect(line*S-60,0,60,280)}label(g,10,10,line<20?'What the server shows':'Where they really are',line<20?'#e3d6cd':'#58e6e0')});
+// HomeWatch: a cut-open house, before and after.
+const HOUSE=['....................','....................','.........##.........','.......######.......','.....##########.....','....############....','....#..........#....','....#.g........#....','....#..........#....','....#.cc..t.cc.#....','....#pppppppppp#....','gggggggggggggggggggg','dddddddddddddddddddd','dddddddddddddddddddd'];
+const GONE=[[6,9],[7,9],[4,8],[4,9],[13,9]],NEW=[[10,8]];
+demo('home',(g,t)=>{const after=t%6>2.4,flash=Math.sin(t*7)>-.3;for(let y=0;y<14;y++)for(let x=0;x<20;x++){const k=HOUSE[y][x],gone=GONE.some(p=>p[0]===x&&p[1]===y);let c={'.':'#241824','#':'#a8784a',p:'#c99a60',g:y>10?'#7fa348':'#bfe6f2',d:'#7b4f38',c:'#f0a830',t:'#7a5233'}[k];if(x>4&&x<15&&y>5&&y<10&&k==='.')c='#3d2a33';if(after&&gone)c='#3d2a33';box(g,x,y,c);if(k==='c'&&!(after&&gone)){g.fillStyle='#4a2f14';g.fillRect(x*S,y*S+8,S,2);g.fillRect(x*S+8,y*S+7,4,6)}if(after&&gone&&flash){g.strokeStyle='#ff5c7c';g.lineWidth=3;g.strokeRect(x*S+2,y*S+2,S-4,S-4)}}
+  if(after)for(const p of NEW){box(g,p[0],p[1],'#d8402f');if(flash){g.strokeStyle='#3ddc84';g.lineWidth=3;g.strokeRect(p[0]*S+2,p[1]*S+2,S-4,S-4)}}label(g,10,10,after?'3 chests missing, 2 blocks gone, 1 new':'Before you left',after?'#ff9db0':'#e3d6cd')});
+// Escape: real route finding, away from wherever the enemy is.
+const solidAt=(x,y)=>x<0||y<0||x>19||y>13||[[4,2,1,5],[4,7,5,1],[8,9,1,3],[12,1,1,6],[13,6,4,1],[15,9,1,4],[7,2,3,1],[11,10,2,1],[1,10,3,1]].some(r=>x>=r[0]&&x<r[0]+r[2]&&y>=r[1]&&y<r[1]+r[3]);
+let me={x:10,y:7},walk=0;
+demo('esc',(g,t,p)=>{
+  let ex=p.x==null?10+Math.cos(t*.7)*7.5:p.x/S-.5,ey=p.x==null?6.5+Math.sin(t*.7)*5:p.y/S-.5;
+  const sx=Math.round(me.x),sy=Math.round(me.y),from={},q=[[sx,sy]];from[sx+','+sy]=null;let best=[sx,sy],most=-1e9;
+  const dist={};dist[sx+','+sy]=0;
+  while(q.length){const [x,y]=q.shift(),k=x+','+y,far=Math.hypot(x-ex,y-ey)-dist[k]*.18;if(far>most){most=far;best=[x,y]}for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(y+b);if(n in from||solidAt(x+a,y+b)||Math.hypot(x+a-ex,y+b-ey)<1.6)continue;from[n]=k;dist[n]=dist[k]+1;q.push([x+a,y+b])}}
+  const path=[];for(let k=best.join(',');k;k=from[k])path.unshift(k.split(',').map(Number));
+  for(let y=0;y<14;y++)for(let x=0;x<20;x++)box(g,x,y,solidAt(x,y)?'#8b8693':noise(x,y)>.5?'#33402a':'#2e3a26');
+  g.strokeStyle='#3ddc84';g.lineWidth=5;g.beginPath();path.forEach((c,i)=>g[i?'lineTo':'moveTo'](c[0]*S+10,c[1]*S+10));g.stroke();
+  if(path[1]&&t-walk>.16){walk=t;me={x:path[1][0],y:path[1][1]}}
+  box(g,sx,sy,'#cdb8ff');g.fillStyle='#ff5c5c';g.fillRect(ex*S,ey*S,S,S);label(g,Math.max(4,Math.min(330,ex*S-14)),Math.max(2,ey*S-28),'Enemy','#ff9d9d')});
+// BaseHunter: a spiral over a map.
+const STASH=[[8,5,'31 chests'],[14,8,'A stash'],[4,9,'Old base'],[16,3,'54 chests']];
+const SPIRAL=(()=>{const p=[[10,7]];let x=10,y=7;for(let l=0;l<13;l++){const n=(l>>1)+1,d=[[1.45,0],[0,1.05],[-1.45,0],[0,-1.05]][l%4];for(let i=0;i<n*4;i++){x+=d[0]/4;y+=d[1]/4;p.push([x,y])}}return p})();
+demo('hunt',(g,t)=>{const i=Math.min(SPIRAL.length-1,Math.floor(t*22)%(SPIRAL.length+70));for(let y=0;y<14;y++)for(let x=0;x<20;x++){const h=Math.sin(x*.5)+Math.cos(y*.6+x*.2)+noise(x,y)*.5;box(g,x,y,h<-.7?'#2f5570':h<-.4?'#b79a66':h>1.5?'#77727f':noise(y,x)>.5?'#4a6632':'#435d2e')}
+  g.strokeStyle='#cdb8ff';g.lineWidth=3;g.beginPath();SPIRAL.slice(0,i+1).forEach((p,k)=>g[k?'lineTo':'moveTo'](p[0]*S,p[1]*S));g.stroke();
+  for(const [x,y,n] of STASH){if(!SPIRAL.slice(0,i+1).some(p=>Math.hypot(p[0]-x,p[1]-y)<1.6))continue;box(g,x-.5,y-.5,'#f0a830');label(g,Math.min(300,x*S-20),y*S-38,n,'#ffe0a8')}
+  const p=SPIRAL[i];g.fillStyle='#fff';g.beginPath();g.moveTo(p[0]*S-13,p[1]*S+6);g.lineTo(p[0]*S,p[1]*S-9);g.lineTo(p[0]*S+13,p[1]*S+6);g.lineTo(p[0]*S,p[1]*S+1);g.fill()});
+
+/* ---------- blocky borders and hidden ores ---------- */
+document.querySelectorAll('.band').forEach((b,n)=>{
+  const fill=getComputedStyle(b).backgroundColor;let d='M0 32';for(let x=0;x<120;x++)d+=`V${32-8*Math.ceil(noise(x>>1,n+3)*2+noise(x,n)*1.2)}H${(x+1)*20}`;
+  b.insertAdjacentHTML('afterbegin',`<svg class="edge" viewBox="0 0 1600 32" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="${fill}" shape-rendering="crispEdges" d="${d}V32z"/></svg>`);
+});
+const tile=(colors,rate)=>{const c=document.createElement('canvas');c.width=c.height=640;const g=c.getContext('2d');for(let y=0;y<20;y++)for(let x=0;x<20;x++){if(noise(x*7+rate*99,y*3)>rate)continue;g.fillStyle=colors[Math.floor(noise(x,y*9)*colors.length)];for(const [a,b] of [[6,6],[19,5],[12,14],[5,20],[21,19],[14,24]])g.fillRect(x*32+a,y*32+b,6,6)}return `url(${c.toDataURL()})`};
+for(const [id,c] of [['modules',['#ffd84a','#e0b59a','#58e6e0']],['install',['#58e6e0','#ff4b3e','#ffd84a']],['commands',['#58e6e0','#ff4b3e','#7d9dff']],['rules',['#58e6e0','#cf93ff']]]){const o=document.createElement('div');o.className='ores';o.setAttribute('aria-hidden','true');o.style.backgroundImage=tile(c,.1);$(id).prepend(o)}
+addEventListener('pointermove',e=>{for(const o of document.querySelectorAll('.ores')){const b=o.getBoundingClientRect();if(b.bottom<0||b.top>innerHeight)continue;o.style.setProperty('--mx',e.clientX-b.left+'px');o.style.setProperty('--my',e.clientY-b.top+'px')}},{passive:true});
+
+/* ---------- modules: the list, the menu and what they do here ---------- */
+let cat='All';
+const CATS=['All','Movement','Visuals','Combat','Utility'];
+const list=()=>{
+  const q=$('q').value.trim().toLowerCase(),hit=MODULES.filter(m=>(cat==='All'||m[1]===cat)&&(m[0]+' '+m[2]).toLowerCase().includes(q));
+  $('list').innerHTML=hit.map(m=>`<li><button type="button" data-m="${m[0]}" aria-pressed="${on.has(m[0])}"><b${LIVE.includes(m[0])?' class="live"':''}>${esc(m[0])}</b><span>${esc(m[2])}</span></button></li>`).join('');
+  $('count').textContent=hit.length?`${hit.length} ${hit.length===1?'module':'modules'}. Click one to switch it on.`:'Nothing found. Try a shorter word.';
+};
+$('cats').innerHTML=CATS.map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+$('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;$('cats').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));list()};
+$('q').oninput=list;
+$('panels').innerHTML=CATS.slice(1).map(c=>`<div class="panel"><h3>${c}</h3>${MODULES.filter(m=>m[1]===c).map(m=>`<button type="button" data-m="${m[0]}" title="${esc(m[2])}" class="${LIVE.includes(m[0])?'works':''}">${esc(m[0])}</button>`).join('')}</div>`).join('');
+const fx=$('fx'),fg=fx.getContext('2d');let trail=[],fxRun=false,pointer=[innerWidth/2,innerHeight/2];
+const paintFx=()=>{
+  if(!on.has('Breadcrumbs')&&!on.has('Tracers')){fxRun=false;fx.hidden=true;return}
+  requestAnimationFrame(paintFx);if(fx.width!==innerWidth||fx.height!==innerHeight){fx.width=innerWidth;fx.height=innerHeight}fg.clearRect(0,0,fx.width,fx.height);
+  if(on.has('Tracers')){fg.lineWidth=1.5;fg.strokeStyle='rgba(125,255,154,.75)';fg.beginPath();for(const el of document.querySelectorAll('nav a,.dock button,.open button,.group canvas,.copy,#list button')){const b=el.getBoundingClientRect();if(b.bottom<0||b.top>innerHeight||!b.width)continue;fg.moveTo(innerWidth/2,innerHeight/2);fg.lineTo(b.left+b.width/2,b.top+b.height/2)}fg.stroke()}
+  if(on.has('Breadcrumbs')){fg.lineWidth=4;fg.strokeStyle='#cdb8ff';fg.beginPath();trail.forEach((p,i)=>fg[i?'lineTo':'moveTo'](p[0]-scrollX,p[1]-scrollY));fg.stroke()}
+};
+addEventListener('pointermove',e=>{pointer=[e.clientX,e.clientY];if(on.has('Breadcrumbs')){trail.push([e.clientX+scrollX,e.clientY+scrollY]);if(trail.length>1200)trail.shift()}},{passive:true});
+let walking=0;const autowalk=()=>{if(!on.has('AutoWalk')){walking=0;return}scrollBy({top:on.has('Timer')?6:1.6,behavior:'instant'});if(scrollY+innerHeight>=root.scrollHeight-2){flip('AutoWalk');return}walking=requestAnimationFrame(autowalk)};
+const sync=()=>{
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',on.has(b.dataset.m)));
+  for(const n of LIVE)root.classList.toggle(n,on.has(n));
+  $('hud').innerHTML=on.has('HUD')?[...on].filter(n=>n!=='HUD').sort((a,b)=>b.length-a.length).map(n=>`<span>${esc(n)}</span>`).join(''):'';$('pos').hidden=!on.has('HUD');
+  if((on.has('Breadcrumbs')||on.has('Tracers'))&&!fxRun){fxRun=true;fx.hidden=false;paintFx()}
+  if(on.has('AutoWalk')&&!walking)walking=requestAnimationFrame(autowalk);
+  scene3d&&scene3d.wake();
+};
+const flip=n=>{on.has(n)?on.delete(n):on.add(n);if(n==='Breadcrumbs')trail=[];sync()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)flip(b.dataset.m)});
+const gui=$('gui'),menu=()=>{if(gui.open){gui.close();return}$('gq').value='';filter();gui.showModal()};
+const filter=()=>{const q=$('gq').value.trim().toLowerCase();$('panels').querySelectorAll('button').forEach(b=>b.style.display=b.dataset.m.toLowerCase().includes(q)?'':'none')};
+$('gq').oninput=filter;$('open').onclick=menu;$('shut').onclick=()=>gui.close();
+addEventListener('keydown',e=>{if(e.code==='ShiftRight'&&!e.repeat)menu()});
+gui.querySelectorAll('h3').forEach(h=>{let s=null,p=h.parentElement,x=0,y=0;h.onpointerdown=e=>{s=[e.clientX-x,e.clientY-y];h.setPointerCapture(e.pointerId);p.style.zIndex=Date.now()%1e9};h.onpointermove=e=>{if(s){x=e.clientX-s[0];y=e.clientY-s[1];p.style.transform=`translate(${x}px,${y}px)`}};h.onpointerup=()=>s=null});
+list();sync();
+
+/* ---------- how deep you are ---------- */
+const LAYER=[['top','Sky'],['features','Soil'],['modules','Stone'],['install','Deepslate'],['commands','Deep dark'],['rules','Bedrock']];
+const depth=()=>{const k=scrollY/Math.max(1,root.scrollHeight-innerHeight);let n='Sky';for(const l of LAYER)if($(l[0]).getBoundingClientRect().top<innerHeight*.5)n=l[1];$('pos').textContent=`Y ${Math.round(71-k*135)}  ${n}`};
+addEventListener('scroll',depth,{passive:true});depth();
+
+$('cmds').innerHTML=CMDS.map(c=>`<div class="cmd"><code>${esc(c[0])}</code><p>${esc(c[1])}</p><button class="copy" type="button" aria-label="Copy ${esc(c[0])}">Copy</button></div>`).join('');
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('.copy');if(!b)return;
+  try{await navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent);b.textContent='Copied'}catch{b.textContent='Select it'}
+  setTimeout(()=>b.textContent='Copy',1600);
+});
+}
+</script>
+</body>
+</html>
